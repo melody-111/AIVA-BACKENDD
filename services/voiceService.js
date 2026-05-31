@@ -25,39 +25,24 @@ async function speechToText(audioBuffer) {
 }
 
 /**
- * Convert text to speech using ElevenLabs API
+ * Convert text to speech using OpenAI TTS (ultra-realistic human voices)
  */
 async function textToSpeech(text, voiceId = null) {
   try {
-    const voiceIdToUse = voiceId || process.env.ELEVENLABS_VOICE_ID;
+    // voiceId can be 'alloy', 'echo', 'fable', 'onyx', 'nova', 'shimmer'
+    const voiceToUse = voiceId || 'nova'; // Nova is a very natural sounding female voice
+
+    const mp3 = await openai.audio.speech.create({
+      model: "tts-1",
+      voice: voiceToUse,
+      input: text,
+    });
     
-    if (!voiceIdToUse) {
-      throw new Error('ElevenLabs voice ID not configured');
-    }
-
-    const response = await axios.post(
-      `https://api.elevenlabs.io/v1/text-to-speech/${voiceIdToUse}`,
-      {
-        text: text,
-        model_id: 'eleven_monolingual_v1',
-        voice_settings: {
-          stability: 0.5,
-          similarity_boost: 0.5
-        }
-      },
-      {
-        headers: {
-          'Content-Type': 'application/json',
-          'xi-api-key': process.env.ELEVENLABS_API_KEY
-        },
-        responseType: 'arraybuffer'
-      }
-    );
-
-    return Buffer.from(response.data);
+    const buffer = Buffer.from(await mp3.arrayBuffer());
+    return buffer;
   } catch (error) {
     console.error('Text-to-speech error:', error);
-    throw new Error('Failed to generate speech');
+    throw new Error('Failed to generate speech via OpenAI');
   }
 }
 

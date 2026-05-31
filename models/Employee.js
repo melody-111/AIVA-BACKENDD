@@ -40,6 +40,19 @@ const employeeSchema = new mongoose.Schema({
     enum: ['available', 'busy', 'offline'],
     default: 'available'
   },
+  leaveStatus: {
+    type: String,
+    enum: ['Working', 'On Leave', 'Off'],
+    default: 'Working'
+  },
+  attendanceDays: {
+    type: Number,
+    default: 0
+  },
+  location: {
+    type: String,
+    default: 'India'
+  },
   createdAt: {
     type: Date,
     default: Date.now

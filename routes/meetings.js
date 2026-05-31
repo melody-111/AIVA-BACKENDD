@@ -6,7 +6,8 @@ const {
   getMeetingById,
   updateMeeting,
   deleteMeeting,
-  getUpcomingMeetings
+  getUpcomingMeetings,
+  joinMeeting
 } = require('../controllers/meetingController');
 const { protect } = require('../middlewares/auth');
 
@@ -16,6 +17,9 @@ router.route('/')
 
 router.route('/upcoming')
   .get(protect, getUpcomingMeetings);
+
+router.route('/:id/join')
+  .post(protect, joinMeeting);
 
 router.route('/:id')
   .get(protect, getMeetingById)

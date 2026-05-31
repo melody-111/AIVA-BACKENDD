@@ -233,11 +233,36 @@ const getUpcomingMeetings = async (req, res) => {
   }
 };
 
+// @desc    Join meeting (mark attendance)
+// @route   POST /api/meetings/:id/join
+// @access  Private
+const joinMeeting = async (req, res) => {
+  try {
+    const meeting = await Meeting.findById(req.params.id);
+
+    if (!meeting) {
+      return res.status(404).json({ message: 'Meeting not found' });
+    }
+
+    // Add user to attendedBy if not already there
+    if (!meeting.attendedBy.includes(req.user._id)) {
+      meeting.attendedBy.push(req.user._id);
+      await meeting.save();
+    }
+
+    res.json({ message: 'Successfully joined meeting and marked attendance' });
+  } catch (error) {
+    console.error('Join meeting error:', error);
+    res.status(500).json({ message: 'Server error', error: error.message });
+  }
+};
+
 module.exports = {
   createMeeting,
   getMeetings,
   getMeetingById,
   updateMeeting,
   deleteMeeting,
-  getUpcomingMeetings
+  getUpcomingMeetings,
+  joinMeeting
 };

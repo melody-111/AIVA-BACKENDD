@@ -15,6 +15,15 @@ const protect = async (req, res, next) => {
       return res.status(401).json({ message: 'Not authorized, no token provided' });
     }
 
+    // Dev Mode Bypass
+    if (token === 'dev-token') {
+      const user = await User.findOne({ email: 'vikram@aiva.ai' }).select('-password');
+      if (user) {
+        req.user = user;
+        return next();
+      }
+    }
+
     // Verify token
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
 

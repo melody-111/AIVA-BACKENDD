@@ -20,28 +20,41 @@ const processCommand = async (req, res) => {
   try {
     const { command, useDigitalHuman = false } = req.body;
     const userId = req.user._id;
+    const io = req.app.get('io'); // Get io at top level of handler
 
     // Parse the command using AI
     const parsed = await parseCommand(command, { userId });
 
     let result;
     let responseText;
+    let taskStats = null;
 
     // Execute the parsed action
     switch (parsed.action) {
       case 'create_task':
-        result = await executeCreateTask(parsed, userId);
+        result = await executeCreateTask(parsed, userId, io);
         responseText = `Task created: "${result.title}" assigned to ${parsed.assigned_to}`;
         break;
 
       case 'schedule_meeting':
-        result = await executeScheduleMeeting(parsed, userId);
+        result = await executeScheduleMeeting(parsed, userId, io);
         responseText = `Meeting scheduled: "${result.title}" on ${parsed.start_time}`;
         break;
 
       case 'chat':
         responseText = parsed.response;
         result = { message: parsed.response };
+        
+        // If user is asking about tasks, provide stats
+        if (command.toLowerCase().includes('task') || command.toLowerCase().includes('status') || command.toLowerCase().includes('complete')) {
+          const totalTasks = await Task.countDocuments({ userId });
+          const completedTasks = await Task.countDocuments({ userId, status: 'completed' });
+          taskStats = { total: totalTasks, completed: completedTasks };
+          
+          if (totalTasks > 0) {
+            responseText += ` By the way, ${completedTasks} out of ${totalTasks} tasks are currently completed.`;
+          }
+        }
         break;
 
       case 'unknown':
@@ -78,7 +91,6 @@ const processCommand = async (req, res) => {
         videoUrl = await generateVideoAndWait(responseText);
       } catch (videoError) {
         console.error('Digital human generation failed:', videoError);
-        // Continue without video if generation fails
       }
     }
 
@@ -87,6 +99,7 @@ const processCommand = async (req, res) => {
       parsed,
       result,
       response: responseText,
+      taskStats,
       videoUrl
     });
   } catch (error) {
@@ -99,10 +112,12 @@ const processCommand = async (req, res) => {
   }
 };
 
+
 /**
  * Execute task creation from parsed command
+ * io is now passed as a parameter to fix the req scope bug
  */
-async function executeCreateTask(parsed, userId) {
+async function executeCreateTask(parsed, userId, io) {
   // Find user by name
   const assignedUser = await User.findOne({ 
     name: { $regex: parsed.assigned_to, $options: 'i' } 
@@ -137,16 +152,18 @@ async function executeCreateTask(parsed, userId) {
   }
 
   // Emit socket event
-  const io = req.app.get('io');
-  io.to(`user-${assignedUser._id}`).emit('task-created', task);
+  if (io) {
+    io.to(`user-${assignedUser._id}`).emit('task-created', task);
+  }
 
   return task;
 }
 
 /**
  * Execute meeting scheduling from parsed command
+ * io is now passed as a parameter to fix the req scope bug
  */
-async function executeScheduleMeeting(parsed, userId) {
+async function executeScheduleMeeting(parsed, userId, io) {
   // Find participants by names
   const participantIds = [];
   const participantNames = Array.isArray(parsed.participants) ? parsed.participants : [parsed.participants];
@@ -186,10 +203,11 @@ async function executeScheduleMeeting(parsed, userId) {
   });
 
   // Emit socket event to all participants
-  const io = req.app.get('io');
-  participantIds.forEach(participantId => {
-    io.to(`user-${participantId}`).emit('meeting-created', meeting);
-  });
+  if (io) {
+    participantIds.forEach(participantId => {
+      io.to(`user-${participantId}`).emit('meeting-created', meeting);
+    });
+  }
 
   return meeting;
 }
